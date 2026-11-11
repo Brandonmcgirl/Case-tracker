@@ -1,12 +1,14 @@
-from flask import Flask, request, jsonify, send_from_directory, session, redirect
+from flask import Flask, request, jsonify, send_from_directory
 import json
 import os
+import time
+import hmac
 import datetime
 import pytz
 
-# Settings live in .env (never committed): SECRET_KEY, CASE_TRACKER_MODEL.
-# Real secrets (ANTHROPIC_API_KEY, DATA_KEY) come from the hub's root-only
-# /etc/northbridge/secrets/case-tracker.env via the systemd drop-in.
+# Settings live in .env (never committed): CASES_PIN, CASE_TRACKER_MODEL.
+# ANTHROPIC_API_KEY comes from the hub's root-only /etc/northbridge/secrets/case-tracker.env (systemd drop-in).
+# No sign-in on this site (Brandon, 2026-11-11). Schedules + accounts moved to the separate Quaker Schedule site.
 def _load_env(path=".env"):
     if not os.path.exists(path):
         return
@@ -19,26 +21,25 @@ def _load_env(path=".env"):
 _load_env()
 
 app = Flask(__name__)
-app.secret_key = os.environ["SECRET_KEY"]
-app.config.update(
-    SESSION_COOKIE_SECURE=True,
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_NAME="ct_session",
-    PERMANENT_SESSION_LIFETIME=datetime.timedelta(days=7),
-    MAX_CONTENT_LENGTH=25 * 1024 * 1024,
-)
+app.config.update(MAX_CONTENT_LENGTH=25 * 1024 * 1024)
 LOG_FILE = "log.json"
 SUGGESTIONS_FILE = "suggestions.txt"
 TIMEZONE = pytz.timezone("America/New_York")  # EST equivalent
 
 
-def current_role():
-    """'admin', 'scheduler', 'member' or None. Set by accounts.check_session on every request."""
-    return getattr(request, "role", None)
+# Deleting or creating a line needs the PIN; everything else is open.
+_pin_fails = {}
 
-def is_admin():
-    return current_role() == "admin"
+def pin_ok(pin):
+    ip = request.headers.get("CF-Connecting-IP") or request.remote_addr or ""
+    now = time.time()
+    _pin_fails[ip] = [t for t in _pin_fails.get(ip, []) if now - t < 900]
+    if len(_pin_fails[ip]) >= 5:
+        return False
+    good = bool(pin) and hmac.compare_digest(str(pin), os.environ.get("CASES_PIN", ""))
+    if not good:
+        _pin_fails[ip].append(now)
+    return good
 
 
 @app.after_request
@@ -58,10 +59,6 @@ def security_headers(response):
 @app.route("/")
 def index():
     return send_from_directory(".", "index.html")
-
-@app.route("/schedule")
-def schedule_page():
-    return send_from_directory(".", "schedule.html")
 
 # Only plain web assets with no hidden or private path parts are served (2026-10-24 security fix).
 _PUBLIC_EXT = (".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp", ".woff", ".woff2", ".webmanifest")
@@ -115,7 +112,7 @@ def add_suggestion():
     try:
         data = request.get_json(force=True)
         suggestion = data.get("suggestion", "")
-        user = getattr(request, "user_name", "") or "Anonymous"
+        user = str(data.get("user", "")).strip()[:60] or "Anonymous"
         if not suggestion:
             return jsonify({"error": "Suggestion required"}), 400
         success = save_suggestion(suggestion, user)
@@ -185,8 +182,8 @@ def add_entry():
         return jsonify({"error": "Line not specified"}), 400
     log_data = load_log()
     if action == "delete":
-        if not is_admin():
-            return jsonify({"error": "Only an admin can delete lines"}), 403
+        if not pin_ok(data.get("pin")):
+            return jsonify({"error": "Wrong PIN", "need_pin": True}), 403
         log_data = [e for e in log_data if e.get("line") != line]
         save_log(log_data)
         return jsonify({"status": f"Line {line} deleted"})
@@ -199,8 +196,8 @@ def add_entry():
         return jsonify({"status": f"Run ended for {line}", "last_run": last_run_info})
     if entry.get("time") == "Init":
         line_exists = any(e.get("line") == line for e in log_data)
-        if not line_exists and not is_admin():
-            return jsonify({"error": "Only an admin can create lines"}), 403
+        if not line_exists and not pin_ok(data.get("pin")):
+            return jsonify({"error": "Wrong PIN", "need_pin": True}), 403
     if entry.get("time") == "Start":
         has_active_start = any(e.get("line") == line and e.get("time") == "Start" for e in log_data)
         if has_active_start:
@@ -210,8 +207,7 @@ def add_entry():
     save_log(log_data)
     return jsonify({"status": "entry added"})
 
-import accounts  # noqa: E402,F401  sign-up, sign-in with authenticator codes, admin (registers routes + login gate)
-import features  # noqa: E402,F401  photo counts + schedule API (registers routes on app)
+import features  # noqa: E402,F401  Markem photo counts (registers routes on app)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000)

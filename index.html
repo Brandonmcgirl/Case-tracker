@@ -48,7 +48,6 @@ button.ghost { background: #334155; }
 </style>
 </head>
 <body>
-<nav><a class="on" href="/">Cases</a><a href="/schedule">Schedule</a><a id="adminLink" href="/admin" style="display:none">People</a><a class="out" href="/logout"><span id="whoName"></span> · Sign out</a></nav>
 <h1>Hourly Case Tracker By: Brandon McGirl</h1>
 <div class="card">
 <h3>Case Count From Photo</h3>
@@ -97,6 +96,7 @@ button.ghost { background: #334155; }
 <div class="card">
 <h3>Suggestions</h3>
 <input id="suggestionInput" placeholder="Enter your suggestion...">
+<input id="suggestionUser" placeholder="Your name (optional)">
 <button onclick="submitSuggestion()" class="suggestion">Submit Suggestion</button>
 </div>
 <button class="reset" onclick="endRun()">End Of Run</button>
@@ -127,10 +127,17 @@ document.getElementById("liveTime").innerHTML =
 setInterval(updateClock, 60000);
 updateClock();
 /* ===== SERVER COMMUNICATION ===== */
-// POST as the signed-in person. Signed out -> back to the sign-in page.
+// POST; deleting or creating a line needs the PIN, so ask for it once and retry.
 async function postWithLogin(url, body) {
-const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-if (res.status === 401) { location.href = "/login"; return null; }
+let res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+if (res.status === 403) {
+const err = await res.clone().json().catch(() => ({}));
+if (err.need_pin) {
+const pin = prompt("Enter the PIN to delete or create a line:");
+if (!pin) return null;
+res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, pin }) });
+}
+}
 return res;
 }
 async function sendToServer(entry = {}, reset = false, line = "", action = "add") {
@@ -140,7 +147,7 @@ return { error: "No line selected" };
 }
 try {
 const res = await postWithLogin(`${SERVER_URL}/add`, { entry, reset, line, action });
-if (!res) return { error: "Signed out" };
+if (!res) return { error: "Cancelled" };
 if (res.status === 403) {
 const err = await res.json().catch(() => ({}));
 alert(err.error || "Not allowed");
@@ -165,7 +172,7 @@ try {
 const res = await fetch(`${SERVER_URL}/suggestions`, {  // Fixed template literal
 method: "POST",
 headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ suggestion })
+body: JSON.stringify({ suggestion, user: document.getElementById("suggestionUser").value.trim() })
 });
 if (res.ok) {
 const data = await res.json();
@@ -216,7 +223,6 @@ progressContainer.appendChild(progressBar);
 async function loadLog() {
 try {
 const res = await fetch(`${SERVER_URL}/log.json?${Date.now()}`);  // Fixed template literal
-if (res.status === 401) { location.href = "/login"; return; }
 const data = await res.json();
 populateLines(data);
 displayLog(data);
@@ -441,7 +447,6 @@ form.append("photo", file);
 let res, data;
 try {
 res = await fetch(`${SERVER_URL}/api/photo/read`, { method: "POST", body: form });
-if (res.status === 401) { location.href = "/login"; return; }
 data = await res.json();
 } catch (err) {
 box.innerHTML = '<p class="plan warn">Server unreachable - photo not read.</p>';
@@ -489,7 +494,7 @@ html = `Adds an hourly entry to line ${esc(line)}: <b>${isNaN(count) ? "?" : cou
 if (!isNaN(count) && d.last_count !== null && count < d.last_count) { html += "<br>The count went DOWN. Check the number, or it may be a new batch."; warn = true; }
 } else {
 html = `Starts a new run on line ${esc(line)}: <b>${esc(productName)}</b> at ${isNaN(count) ? "?" : count} cases.`;
-if (sameLine && !d.line_exists || !sameLine) html += "<br>A brand-new line can only be created by an admin.";
+if (sameLine && !d.line_exists || !sameLine) html += "<br>A brand-new line needs the PIN.";
 }
 planDiv.innerHTML = html;
 planDiv.className = "plan" + (warn ? " warn" : "");
@@ -532,11 +537,6 @@ function cancelPhoto() { photoCheck = null; document.getElementById("photoResult
 /* ===== INIT ===== */
 loadLog();
 setInterval(loadLog, 5000);
-fetch("/api/me").then(r => r.ok ? r.json() : null).then(me => {
-if (!me) return;
-document.getElementById("whoName").textContent = me.name;
-if (me.role === "admin" || me.role === "scheduler") document.getElementById("adminLink").style.display = "";
-});
 </script>
 </body>
 </html>
