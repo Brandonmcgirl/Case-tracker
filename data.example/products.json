@@ -1,0 +1,35 @@
+{
+  "900000001": {
+    "item": "S0001",
+    "kind": "12pk",
+    "market": "US",
+    "name": "Sample Oatmeal Original",
+    "pouches": 10
+  },
+  "900000002": {
+    "item": "S0002",
+    "kind": "12pk",
+    "market": "US",
+    "name": "Sample Oatmeal Apple",
+    "pouches": 8
+  },
+  "900000003": {
+    "item": "S0003",
+    "kind": "12pk",
+    "market": "US",
+    "name": "Sample Oatmeal Maple",
+    "pouches": 8
+  },
+  "900000004": {
+    "item": "S0004",
+    "kind": "12pk",
+    "market": "CA",
+    "name": "Sample Granola Bar Mix"
+  },
+  "900000005": {
+    "item": "S0005",
+    "kind": "12pk",
+    "market": "CA",
+    "name": "Sample Oat Cups Berry"
+  }
+}

@@ -20,3 +20,7 @@ data/
 log.json
 downtime.json
 suggestions.txt
+# synthetic sample data for cloud agents + scripts/smoke.sh (made-up products only) IS committed
+!data.example/
+!data.example/log.json
+!data.example/suggestions.txt

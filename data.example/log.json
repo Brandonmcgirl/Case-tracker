@@ -1,0 +1,57 @@
+[
+  {
+    "date": "Mon Dec 07 2026",
+    "time": "Init",
+    "material": "-",
+    "count": 0,
+    "diff": 0,
+    "line": "1"
+  },
+  {
+    "date": "Mon Dec 07 2026",
+    "time": "Start",
+    "material": "Sample Oatmeal Apple (900000002)",
+    "sku": "900000002",
+    "count": 1000,
+    "diff": 0,
+    "line": "1",
+    "targetCount": 5000,
+    "timestamp": "2026-12-07T07:00:00-05:00"
+  },
+  {
+    "date": "Mon Dec 07 2026",
+    "time": "8:00 am",
+    "material": "Sample Oatmeal Apple (900000002)",
+    "sku": "900000002",
+    "count": 1450,
+    "diff": 450,
+    "line": "1"
+  },
+  {
+    "date": "Mon Dec 07 2026",
+    "time": "9:00 am",
+    "material": "Sample Oatmeal Apple (900000002)",
+    "sku": "900000002",
+    "count": 1910,
+    "diff": 460,
+    "line": "1"
+  },
+  {
+    "date": "Mon Dec 07 2026",
+    "time": "Init",
+    "material": "-",
+    "count": 0,
+    "diff": 0,
+    "line": "2"
+  },
+  {
+    "line": "2",
+    "last_run": {
+      "material": "Sample Oatmeal Maple (900000003)",
+      "count": 4200,
+      "start": "Sun Dec 06 2026 07:00 AM",
+      "end": "Sun Dec 06 2026 03:00 PM",
+      "targetCount": 4000
+    }
+  }
+]

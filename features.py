@@ -19,7 +19,7 @@ from PIL import Image, ImageOps
 
 from server import app, load_log, save_log, end_run, format_local_time, pin_ok, TIMEZONE
 
-DATA_DIR = "data"
+DATA_DIR = os.environ.get("CASES_DATA_DIR") or "data"   # see server.py: smoke tests / cloud agents use data.example
 PRODUCTS_FILE = os.path.join(DATA_DIR, "products.json")
 PHOTO_DIR = os.path.join(DATA_DIR, "photos")
 PHOTO_KEEP_DAYS = 7

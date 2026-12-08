@@ -6,7 +6,7 @@ import hmac
 import datetime
 import pytz
 
-# Settings live in .env (never committed): CASES_PIN, CASE_TRACKER_MODEL.
+# Settings live in .env (never committed): CASES_PIN, CASE_TRACKER_MODEL, optional CASES_DATA_DIR.
 # ANTHROPIC_API_KEY comes from the hub's root-only /etc/northbridge/secrets/case-tracker.env (systemd drop-in).
 # No sign-in on this site (Brandon, 2026-11-11). Schedules + accounts moved to the separate Quaker Schedule site.
 def _load_env(path=".env"):
@@ -22,8 +22,11 @@ _load_env()
 
 app = Flask(__name__)
 app.config.update(MAX_CONTENT_LENGTH=25 * 1024 * 1024)
-LOG_FILE = "log.json"
-SUGGESTIONS_FILE = "suggestions.txt"
+# CASES_DATA_DIR (optional): keep log, suggestions, products and photos in one folder - used by
+# scripts/smoke.sh and cloud agents to run on a copy of data.example/. Unset = the live layout.
+DATA_ROOT = os.environ.get("CASES_DATA_DIR", "")
+LOG_FILE = os.path.join(DATA_ROOT, "log.json") if DATA_ROOT else "log.json"
+SUGGESTIONS_FILE = os.path.join(DATA_ROOT, "suggestions.txt") if DATA_ROOT else "suggestions.txt"
 TIMEZONE = pytz.timezone("America/New_York")  # EST equivalent
 
 
